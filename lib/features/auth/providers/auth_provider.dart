@@ -231,6 +231,22 @@ class AuthProvider extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// Ghi tên/email vào danh bạ tài khoản trên Firebase để Admin xem được mọi người dùng.
+  Future<void> _syncDirectoryEntry(String targetUid, String targetEmail, String targetName) async {
+    if (targetUid.isEmpty || targetEmail.isEmpty) return;
+    if (_auth?.currentUser == null) return; // Rules yêu cầu đã đăng nhập Firebase
+    try {
+      final ref = FirebaseDatabase.instance.ref('userDirectory/$targetUid');
+      await ref.update({
+        'email': targetEmail.trim().toLowerCase(),
+        'name': targetName,
+        'lastLoginAt': ServerValue.timestamp,
+      }).timeout(const Duration(seconds: 8));
+    } catch (e) {
+      debugPrint('Directory sync warning: $e');
+    }
+  }
+
   Future<void> _saveProfileToCloud(String targetUid) async {
     if (targetUid.isEmpty) return;
     try {
@@ -420,6 +436,7 @@ class AuthProvider extends ChangeNotifier {
           effectiveUid,
           isAdmin: isAdmin,
         );
+        await _syncDirectoryEntry(effectiveUid, normalizedEmail, _customUserName!);
         notifyListeners();
         return true;
       } on FirebaseAuthException catch (e) {
@@ -502,6 +519,7 @@ class AuthProvider extends ChangeNotifier {
           normalizedName,
           resolvedUid,
         );
+        await _syncDirectoryEntry(resolvedUid, normalizedEmail, normalizedName);
         notifyListeners();
         return true;
       } on FirebaseAuthException catch (e) {
@@ -650,6 +668,34 @@ class AuthProvider extends ChangeNotifier {
             list.add(Map<String, dynamic>.from(map));
           }
         } catch (_) {}
+      }
+
+      // Gộp danh bạ tài khoản trên Firebase (chỉ Admin đọc được theo Security Rules)
+      if (isAdmin && _auth?.currentUser != null) {
+        try {
+          final snap = await FirebaseDatabase.instance
+              .ref('userDirectory')
+              .get()
+              .timeout(const Duration(seconds: 8));
+          if (snap.exists && snap.value is Map) {
+            final raw = Map<dynamic, dynamic>.from(snap.value as Map);
+            raw.forEach((key, value) {
+              if (value is! Map) return;
+              final email = (value['email'] as String?)?.trim().toLowerCase() ?? '';
+              if (email.isEmpty || seenEmails.contains(email)) return;
+              seenEmails.add(email);
+              list.add({
+                'email': email,
+                'name': (value['name'] as String?) ?? email.split('@').first,
+                'uid': key.toString(),
+                'isAdmin': email == rootAdminEmail,
+                'hasPassword': false,
+              });
+            });
+          }
+        } catch (e) {
+          debugPrint('Cloud user directory warning: $e');
+        }
       }
 
       // Thêm tài khoản Admin hệ thống duy nhất nếu chưa có trong danh sách
@@ -963,6 +1009,7 @@ class AuthProvider extends ChangeNotifier {
         _customUserPhotoUrl = photo;
       }
       await _saveProfileToCloud(unifiedUid);
+      await _syncDirectoryEntry(unifiedUid, email, _customUserName ?? name);
       await _saveProfilePrefs(unifiedUid);
 
       await _saveActiveSession(
@@ -1272,6 +1319,10 @@ class AuthProvider extends ChangeNotifier {
         try {
           final db = FirebaseDatabase.instance.ref('users/$resolvedUid');
           await db.remove().timeout(const Duration(seconds: 5));
+          await FirebaseDatabase.instance
+              .ref('userDirectory/$resolvedUid')
+              .remove()
+              .timeout(const Duration(seconds: 5));
         } catch (_) {}
       }
 

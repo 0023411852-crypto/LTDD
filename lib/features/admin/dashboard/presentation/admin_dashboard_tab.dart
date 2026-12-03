@@ -217,16 +217,10 @@ class AdminDashboardTab extends StatelessWidget {
                     onTap: () => onNavigateTab(1),
                   ),
                   _buildQuickActionBtn(
-                    label: 'Phát sóng thông báo',
-                    icon: Icons.send_rounded,
-                    color: const Color(0xFFEC4899),
-                    onTap: () => onNavigateTab(4),
-                  ),
-                  _buildQuickActionBtn(
                     label: 'Báo cáo nguồn tin',
                     icon: Icons.pie_chart_rounded,
                     color: const Color(0xFF8B5CF6),
-                    onTap: () => onNavigateTab(5),
+                    onTap: () => onNavigateTab(4),
                   ),
                 ],
               ),

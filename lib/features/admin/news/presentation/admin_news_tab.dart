@@ -77,11 +77,15 @@ class AdminNewsTab extends StatelessWidget {
                   scrollDirection: Axis.horizontal,
                   physics: const BouncingScrollPhysics(),
                   child: Row(
-                    children: ['Tất cả', 'Đã duyệt', 'Chờ duyệt'].map((tab) {
+                    children: ['Tất cả', 'Tin nóng tự động', 'Tin tự đăng', 'Đã duyệt', 'Chờ duyệt'].map((tab) {
                       final isSel = controller.filter == tab;
                       final count = tab == 'Tất cả'
                           ? allArticles.length
-                          : tab == 'Chờ duyệt'
+                          : tab == 'Tin nóng tự động'
+                              ? controller.hotArticles.length
+                              : tab == 'Tin tự đăng'
+                                  ? controller.selfAuthoredCount
+                                  : tab == 'Chờ duyệt'
                               ? pendingTitles.length
                               : allArticles.length - pendingTitles.length;
                       return Padding(
@@ -351,7 +355,21 @@ class AdminNewsTab extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                const SizedBox(height: 14),
+                                const SizedBox(height: 10),
+
+                                // Edit article (chỉ bài Admin tự đăng)
+                                if (article.id != null && article.id!.isNotEmpty) ...[
+                                  InkWell(
+                                    onTap: () => showAddArticleDialog(context, editing: article),
+                                    borderRadius: BorderRadius.circular(6),
+                                    child: const Padding(
+                                      padding: EdgeInsets.all(4),
+                                      child: Icon(Icons.edit_rounded,
+                                          color: Color(0xFF1E60F2), size: 19),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                ],
 
                                 // Delete article
                                 InkWell(
@@ -417,17 +435,26 @@ class AdminNewsTab extends StatelessWidget {
     );
   }
 
-  void showAddArticleDialog(BuildContext context) {
-    final titleCtrl = TextEditingController();
+  void showAddArticleDialog(BuildContext context, {Article? editing}) {
+    final isEditing = editing != null;
+    final titleCtrl = TextEditingController(text: editing?.title ?? '');
     final subtitleCtrl = TextEditingController();
-    final descCtrl = TextEditingController();
-    final authorCtrl = TextEditingController(text: 'Ban Biên Tập');
-    final tagsCtrl = TextEditingController();
-    final inlineImagesCtrl = TextEditingController();
-    final imageUrlCtrl = TextEditingController();
-    final linkCtrl = TextEditingController();
+    final descCtrl = TextEditingController(text: editing?.description ?? '');
+    final authorCtrl =
+        TextEditingController(text: editing?.source ?? 'Ban Biên Tập');
+    final tagsCtrl = TextEditingController(text: editing?.tags.join(', ') ?? '');
+    final inlineImagesCtrl =
+        TextEditingController(text: editing?.inlineImageUrls.join(', ') ?? '');
+    final imageUrlCtrl = TextEditingController(text: editing?.imageUrl ?? '');
     int selectedRetentionDays = 0; // 0 = Giữ vĩnh viễn không xóa
-    String selectedCatLabel = 'Thời sự';
+    bool retentionTouched = false; // khi sửa bài: không đụng thì giữ nguyên hạn cũ
+    if (editing?.expiresAt != null) {
+      final left = editing!.expiresAt!.difference(DateTime.now()).inDays;
+      selectedRetentionDays =
+          left <= 1 ? 1 : (left <= 3 ? 3 : (left <= 7 ? 7 : 30));
+    }
+    String selectedCatLabel =
+        (editing != null && editing.category.isNotEmpty) ? editing.category : 'Thời sự';
     final catOptions = [
       'Thời sự',
       'Công nghệ',
@@ -437,6 +464,7 @@ class AdminNewsTab extends StatelessWidget {
       'Giải trí',
       'Sức khỏe'
     ];
+    if (!catOptions.contains(selectedCatLabel)) catOptions.add(selectedCatLabel);
 
     showModalBottomSheet(
       context: context,
@@ -474,7 +502,7 @@ class AdminNewsTab extends StatelessWidget {
                         ),
                         const SizedBox(width: 10),
                         Text(
-                          'Đăng bài viết mới',
+                          isEditing ? 'Sửa bài viết' : 'Đăng bài viết mới',
                           style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w800,
@@ -662,17 +690,6 @@ class AdminNewsTab extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
 
-                // Link bài gốc
-                _buildDialogLabel('Link bài viết gốc (Tuỳ chọn - Bỏ trống nếu là bài tự viết)'),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: linkCtrl,
-                  keyboardType: TextInputType.url,
-                  decoration: _dialogInputDeco(
-                      'Bỏ trống nếu là bài tự viết, hoặc https://...', Icons.link_rounded),
-                ),
-                const SizedBox(height: 14),
-
                 // Thời gian lưu trữ bài viết của Admin
                 _buildDialogLabel('Thời gian lưu trữ bài viết'),
                 const SizedBox(height: 4),
@@ -704,6 +721,7 @@ class AdminNewsTab extends StatelessWidget {
                       onSelected: (_) {
                         setModalState(() {
                           selectedRetentionDays = item.$1;
+                          retentionTouched = true;
                         });
                       },
                     );
@@ -754,29 +772,34 @@ class AdminNewsTab extends StatelessWidget {
                     final imgUrl = imageUrlCtrl.text.trim().isNotEmpty
                         ? imageUrlCtrl.text.trim()
                         : null;
-                    final link = linkCtrl.text.trim().isNotEmpty
-                        ? linkCtrl.text.trim()
-                        : 'internal://article_${DateTime.now().millisecondsSinceEpoch}';
+                    final link = editing?.link ??
+                        'internal://article_${DateTime.now().millisecondsSinceEpoch}';
 
-                    final DateTime? expiresAt = selectedRetentionDays > 0
-                        ? DateTime.now().add(Duration(days: selectedRetentionDays))
-                        : null;
+                    final DateTime? expiresAt = (isEditing && !retentionTouched)
+                        ? editing.expiresAt
+                        : (selectedRetentionDays > 0
+                            ? DateTime.now().add(Duration(days: selectedRetentionDays))
+                            : null);
 
                     try {
-                      await controller.addNewArticle(
-                        Article(
-                          title: newTitle,
-                          link: link,
-                          description: newDesc,
-                          imageUrl: imgUrl,
-                          source: newAuthor,
-                          publishedAt: DateTime.now(),
-                          expiresAt: expiresAt,
-                          category: selectedCatLabel,
-                          tags: tags,
-                          inlineImageUrls: inlineImageUrls,
-                        ),
+                      final article = Article(
+                        id: editing?.id,
+                        title: newTitle,
+                        link: link,
+                        description: newDesc,
+                        imageUrl: imgUrl,
+                        source: newAuthor,
+                        publishedAt: editing?.publishedAt ?? DateTime.now(),
+                        expiresAt: expiresAt,
+                        category: selectedCatLabel,
+                        tags: tags,
+                        inlineImageUrls: inlineImageUrls,
                       );
+                      if (isEditing) {
+                        await controller.updateArticle(article, oldTitle: editing.title);
+                      } else {
+                        await controller.addNewArticle(article);
+                      }
                     } catch (error) {
                       if (!ctx2.mounted) return;
                       ScaffoldMessenger.of(ctx2).showSnackBar(
@@ -798,7 +821,9 @@ class AdminNewsTab extends StatelessWidget {
                             const SizedBox(width: 8),
                             Expanded(
                                 child: Text(
-                                    'Đã đăng bài "$newTitle" thành công!')),
+                                    isEditing
+                                        ? 'Đã lưu thay đổi bài "$newTitle"'
+                                        : 'Đã đăng bài "$newTitle" thành công!')),
                           ],
                         ),
                         backgroundColor: const Color(0xFF10B981),
@@ -806,8 +831,8 @@ class AdminNewsTab extends StatelessWidget {
                     );
                   },
                   icon: const Icon(Icons.send_rounded, color: Colors.white),
-                  label: const Text('Đăng bài viết ngay',
-                      style: TextStyle(
+                  label: Text(isEditing ? 'Lưu thay đổi' : 'Đăng bài viết ngay',
+                      style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
                           color: Colors.white)),
@@ -910,7 +935,7 @@ class AdminNewsTab extends StatelessWidget {
       },
       {
         'title': 'Thể thao & Bóng đá',
-        'url': 'https://images.unsplash.com/photo-1508098682722-e99c43a406b2?q=80&w=800',
+        'url': 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?q=80&w=800',
         'icon': '⚽',
       },
       {

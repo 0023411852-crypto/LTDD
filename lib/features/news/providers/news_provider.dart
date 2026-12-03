@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../models/article.dart';
 import '../../../services/news_service.dart';
 import '../../../services/content_service.dart';
+import '../../../services/breaking_news_detector_service.dart';
 
 enum NewsStatus { initial, loading, success, error, empty }
 
@@ -77,6 +79,7 @@ class NewsProvider extends ChangeNotifier {
 
   Future<void> _initAndLoad() async {
     await _loadPersistedSettings();
+    await _loadCategoriesFromCloud();
     await fetchNews();
   }
 
@@ -148,6 +151,52 @@ class NewsProvider extends ChangeNotifier {
       await prefs.setStringList(_keyCustomCategories, stringList);
     } catch (e) {
       debugPrint('NewsProvider._saveCategories error: $e');
+    }
+    await _pushCategoriesToCloud();
+  }
+
+  /// Đẩy danh sách nguồn tin lên Firebase (Security Rules chỉ cho Admin ghi;
+  /// người dùng thường bị từ chối và được bỏ qua êm).
+  Future<void> _pushCategoriesToCloud() async {
+    try {
+      final data = _categories.map((c) => jsonEncode(c.toJson())).toList();
+      await FirebaseDatabase.instance
+          .ref('config/categories')
+          .set(jsonEncode(data))
+          .timeout(const Duration(seconds: 8));
+    } catch (e) {
+      debugPrint('NewsProvider._pushCategoriesToCloud: $e');
+    }
+  }
+
+  /// Tải danh sách nguồn tin dùng chung từ Firebase; ưu tiên hơn bản lưu trên máy.
+  Future<void> _loadCategoriesFromCloud() async {
+    try {
+      final snap = await FirebaseDatabase.instance
+          .ref('config/categories')
+          .get()
+          .timeout(const Duration(seconds: 8));
+      if (!snap.exists || snap.value is! String) return;
+      final items = (jsonDecode(snap.value as String) as List).cast<String>();
+      final loaded = <NewsCategory>[];
+      for (final item in items) {
+        try {
+          loaded.add(NewsCategory.fromJson(jsonDecode(item) as Map<String, dynamic>));
+        } catch (_) {}
+      }
+      _categories = loaded;
+      final validIds = _categories.map((c) => c.id).toSet();
+      _selectedCategoryIds =
+          _selectedCategoryIds.where(validIds.contains).toSet();
+      if (_selectedCategory.id != 'all' &&
+          !validIds.contains(_selectedCategory.id)) {
+        _selectedCategory = allCategory;
+      }
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_keyCustomCategories, items);
+      notifyListeners();
+    } catch (e) {
+      debugPrint('NewsProvider._loadCategoriesFromCloud: $e');
     }
   }
 
@@ -436,6 +485,52 @@ class NewsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Bài do Admin tự đăng (lưu trên Firebase, có id) — khác với tin RSS tự động.
+  bool isSelfAuthored(Article a) => a.id != null && a.id!.isNotEmpty;
+
+  /// 5 tin nóng tự động: lấy từ các nguồn RSS, rải đều nhiều lĩnh vực (mỗi lĩnh vực
+  /// tối đa 1 tin cho mỗi vòng), ưu tiên tin khẩn cấp rồi tin mới nhất.
+  List<Article> get hotArticles {
+    final groups = <String, List<Article>>{};
+    for (final a in _getApprovedArticles()) {
+      if (isSelfAuthored(a)) continue;
+      final key = a.category.isNotEmpty ? a.category : a.source;
+      groups.putIfAbsent(key, () => []).add(a);
+    }
+    final epoch = DateTime.fromMillisecondsSinceEpoch(0);
+    for (final list in groups.values) {
+      list.sort((x, y) {
+        final bx = BreakingNewsDetectorService.isBreakingArticle(x) ? 1 : 0;
+        final by = BreakingNewsDetectorService.isBreakingArticle(y) ? 1 : 0;
+        if (bx != by) return by.compareTo(bx);
+        return (y.publishedAt ?? epoch).compareTo(x.publishedAt ?? epoch);
+      });
+    }
+    // Sắp xếp các lĩnh vực theo bài tốt nhất của mỗi lĩnh vực
+    final ordered = groups.values.toList()
+      ..sort((g1, g2) {
+        final b1 = BreakingNewsDetectorService.isBreakingArticle(g1.first) ? 1 : 0;
+        final b2 = BreakingNewsDetectorService.isBreakingArticle(g2.first) ? 1 : 0;
+        if (b1 != b2) return b2.compareTo(b1);
+        return (g2.first.publishedAt ?? epoch)
+            .compareTo(g1.first.publishedAt ?? epoch);
+      });
+    final result = <Article>[];
+    var round = 0;
+    while (result.length < 5) {
+      var added = false;
+      for (final g in ordered) {
+        if (round < g.length && result.length < 5) {
+          result.add(g[round]);
+          added = true;
+        }
+      }
+      if (!added) break;
+      round++;
+    }
+    return result;
+  }
+
   List<Article> _getApprovedArticles() {
     return _articles.where((a) {
       if (_deletedArticleTitles.contains(a.title) || _deletedArticleTitles.contains(a.link)) {
@@ -556,6 +651,26 @@ class NewsProvider extends ChangeNotifier {
       inlineImageUrls: article.inlineImageUrls,
     );
     _articles.insert(0, savedArticle);
+    _updateDisplayedArticles();
+    notifyListeners();
+  }
+
+  /// Sửa bài Admin tự đăng: ghi đè lên cùng id trên Firebase để mọi máy thấy bản mới.
+  Future<void> updateArticle(Article article, {required String oldTitle}) async {
+    await _contentService.saveArticle(article);
+    final index = _articles.indexWhere((a) => a.id == article.id);
+    if (index >= 0) {
+      _articles[index] = article;
+    } else {
+      _articles.insert(0, article);
+    }
+    // Giữ trạng thái duyệt/ẩn khi đổi tiêu đề (các tập này theo tiêu đề)
+    if (oldTitle != article.title) {
+      if (_pendingArticleTitles.remove(oldTitle)) {
+        _pendingArticleTitles.add(article.title);
+        await _savePendingArticles();
+      }
+    }
     _updateDisplayedArticles();
     notifyListeners();
   }

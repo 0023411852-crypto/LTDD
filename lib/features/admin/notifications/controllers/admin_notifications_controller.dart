@@ -1,3 +1,4 @@
+import 'package:firebase_database/firebase_database.dart';
 import '../../../notifications/providers/notifications_provider.dart';
 import '../../../settings/providers/settings_provider.dart';
 import '../../providers/admin_provider.dart';
@@ -36,11 +37,26 @@ class AdminNotificationsController {
       type: type,
     );
 
-    // 2. Lưu vào NotificationsProvider của toàn bộ ứng dụng
+    // 2. Phát lên Firebase để MỌI thiết bị của người dùng đều nhận được
+    final notifType = type == 'Tin nóng' ? 'breaking' : 'news';
+    String? broadcastId;
+    try {
+      final ref = FirebaseDatabase.instance.ref('broadcasts').push();
+      broadcastId = ref.key == null ? null : 'bc_${ref.key}';
+      ref.set({
+        'title': title.trim(),
+        'body': body.trim(),
+        'type': notifType,
+        'createdAt': DateTime.now().toIso8601String(),
+      }).catchError((_) {});
+    } catch (_) {}
+
+    // 3. Hiện ngay trên máy Admin (cùng id nên không bị trùng khi nhận lại từ Firebase)
     notificationsProvider.addNotification(
       title: title.trim(),
       body: body.trim(),
-      type: type == 'Tin nóng' ? 'breaking' : 'news',
+      type: notifType,
+      id: broadcastId,
     );
 
     return true;

@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../models/app_notification.dart';
@@ -12,6 +14,7 @@ class NotificationsProvider extends ChangeNotifier {
   NotificationsStatus _status = NotificationsStatus.initial;
   String _errorMessage = '';
   String? _uid;
+  StreamSubscription<DatabaseEvent>? _broadcastSub;
 
   NotificationsProvider({INotificationService? service})
       : _service = service ?? NotificationService();
@@ -65,6 +68,8 @@ class NotificationsProvider extends ChangeNotifier {
   }
 
   void clearForGuest() {
+    _broadcastSub?.cancel();
+    _broadcastSub = null;
     if (_uid == null && _notifications.isEmpty) return;
     _uid = null;
     _notifications = [];
@@ -73,14 +78,48 @@ class NotificationsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Lắng nghe thông báo Admin phát cho toàn bộ người dùng (nút `broadcasts`).
+  void _listenBroadcasts() {
+    _broadcastSub?.cancel();
+    try {
+      _broadcastSub = FirebaseDatabase.instance
+          .ref('broadcasts')
+          .limitToLast(20)
+          .onChildAdded
+          .listen((event) {
+        final value = event.snapshot.value;
+        final key = event.snapshot.key;
+        if (value is! Map || key == null) return;
+        final map = Map<String, dynamic>.from(value);
+        final id = 'bc_$key';
+        if (_notifications.any((n) => n.id == id)) return;
+        final notif = AppNotification.fromJson(id, {...map, 'isRead': false});
+        _notifications = [notif, ..._notifications]
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        notifyListeners();
+        _saveLocalNotifications();
+      }, onError: (e) => debugPrint('Broadcast listen error: $e'));
+    } catch (e) {
+      debugPrint('NotificationsProvider._listenBroadcasts: $e');
+    }
+  }
+
+  @override
+  void dispose() {
+    _broadcastSub?.cancel();
+    super.dispose();
+  }
+
   Future<void> addNotification({
     required String title,
     required String body,
     String type = 'news',
+    String? id,
   }) async {
     final now = DateTime.now();
+    if (id != null && _notifications.any((n) => n.id == id)) return;
     final newNotif = AppNotification(
-      id: 'notif_${now.millisecondsSinceEpoch}',
+      id: id ?? 'notif_${now.millisecondsSinceEpoch}',
       title: title,
       body: body,
       type: type,
@@ -103,6 +142,7 @@ class NotificationsProvider extends ChangeNotifier {
     _status = NotificationsStatus.loading;
     _errorMessage = '';
     notifyListeners();
+    _listenBroadcasts();
 
     try {
       final remoteList = await _service.fetch(uid);

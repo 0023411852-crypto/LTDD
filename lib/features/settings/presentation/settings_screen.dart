@@ -402,64 +402,6 @@ class SettingsScreen extends StatelessWidget {
             child: Column(
               children: [
                 SettingsActionRow(
-                  icon: Icons.info_outline_rounded,
-                  iconBg: const Color(0xFF1E60F2).withOpacity(0.14),
-                  iconColor: const Color(0xFF1E60F2),
-                  title: 'Phiên bản ứng dụng',
-                  subtitle: 'Daily News & Weather v1.5.6 (Build 2026)',
-                  textColor: textColor,
-                  subTextColor: subTextColor,
-                  onTap: () {},
-                ),
-                Divider(color: borderColor),
-                SettingsActionRow(
-                  icon: Icons.source_rounded,
-                  iconBg: const Color(0xFF8B5CF6).withOpacity(0.14),
-                  iconColor: const Color(0xFF8B5CF6),
-                  title: 'Giấy phép mã nguồn mở',
-                  subtitle: 'Bản quyền & giấy phép các thư viện bên thứ ba',
-                  textColor: textColor,
-                  subTextColor: subTextColor,
-                  onTap: () {
-                    showLicensePage(
-                      context: context,
-                      applicationName: 'Tin tức & Thời tiết',
-                      applicationVersion: 'v1.3.3',
-                      applicationLegalese:
-                          'Bản quyền © 2026 Daily News & Weather Portal.\nỨng dụng sử dụng các thành phần phần mềm nguồn mở tuân thủ theo các giấy phép MIT, BSD, Apache 2.0.',
-                      applicationIcon: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(16),
-                          child: Image.asset(
-                            'assets/images/app_icon.jpg',
-                            width: 60,
-                            height: 60,
-                            fit: BoxFit.cover,
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-                Divider(color: borderColor),
-                SettingsActionRow(
-                  icon: Icons.privacy_tip_outlined,
-                  iconBg: const Color(0xFF14B8A6).withOpacity(0.14),
-                  iconColor: const Color(0xFF14B8A6),
-                  title: 'Chính sách bảo mật',
-                  subtitle: 'Cách chúng tôi bảo vệ thông tin của bạn',
-                  textColor: textColor,
-                  subTextColor: subTextColor,
-                  onTap: () => SettingsPolicyDialog.show(
-                    context,
-                    'Chính sách bảo mật',
-                    cardColor,
-                    textColor,
-                  ),
-                ),
-                Divider(color: borderColor),
-                SettingsActionRow(
                   icon: Icons.description_outlined,
                   iconBg: const Color(0xFF64748B).withOpacity(0.14),
                   iconColor: const Color(0xFF64748B),

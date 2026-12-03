@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -23,6 +24,11 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
   @override
   void initState() {
     super.initState();
+    // webview_flutter chưa hỗ trợ web: bỏ qua WebView để không bị crash khi chạy trên trình duyệt.
+    if (kIsWeb) {
+      _webLoading = false;
+      return;
+    }
     final linkUri = Uri.tryParse(widget.article.link.trim());
     _webController = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
@@ -55,6 +61,12 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
   }
 
   Future<void> _openOriginalArticle() async {
+    if (kIsWeb || _webController == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Bản web chưa hỗ trợ mở bài gốc. Vui lòng dùng ứng dụng trên điện thoại.')),
+      );
+      return;
+    }
     setState(() => _showFullWebView = true);
   }
 

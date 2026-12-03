@@ -244,8 +244,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
 
     // Lấy top 5 bài tin nổi bật cho Slider
+    final hot = newsProvider.hotArticles;
     final List<Article> featuredArticles =
-        articles.take(math.min(5, articles.length)).toList();
+        hot.isNotEmpty ? hot : articles.take(math.min(5, articles.length)).toList();
     // Danh sách dòng sự kiện phong phú (không bỏ sót tin tức)
     final List<Article> latestArticles =
         articles.length > 5 ? articles.skip(2).toList() : articles;

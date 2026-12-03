@@ -12,8 +12,6 @@ import '../dashboard/controllers/admin_dashboard_controller.dart';
 import '../dashboard/presentation/admin_dashboard_tab.dart';
 import '../news/controllers/admin_news_controller.dart';
 import '../news/presentation/admin_news_tab.dart';
-import '../notifications/controllers/admin_notifications_controller.dart';
-import '../notifications/presentation/admin_notifications_tab.dart';
 import '../providers/admin_provider.dart';
 import '../statistics/controllers/admin_statistics_controller.dart';
 import '../statistics/presentation/admin_statistics_tab.dart';
@@ -74,8 +72,6 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
       case 3:
         return 'Tài khoản người dùng';
       case 4:
-        return 'Phát sóng thông báo';
-      case 5:
         return 'Thống kê & Báo cáo';
       default:
         return 'Admin Panel';
@@ -151,12 +147,6 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
 
     final usersController = AdminUsersController(
       authProvider: authProvider,
-    );
-
-    final notificationsController = AdminNotificationsController(
-      adminProvider: adminProvider,
-      notificationsProvider: notifProvider,
-      settingsProvider: settingsProvider,
     );
 
     final realArticles = newsProvider.allArticles;
@@ -270,15 +260,6 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                       chipColor: _chipColor,
                       inputFillColor: _inputFillColor,
                     ),
-                    AdminNotificationsTab(
-                      controller: notificationsController,
-                      surfaceColor: _surfaceColor,
-                      textColor: _textColor,
-                      subTextColor: _subTextColor,
-                      borderColor: _borderColor,
-                      chipColor: _chipColor,
-                      inputFillColor: _inputFillColor,
-                    ),
                     AdminStatisticsTab(
                       controller: _statsController,
                     ),
@@ -298,7 +279,6 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
       {'icon': Icons.newspaper_rounded, 'label': 'Tin tức'},
       {'icon': Icons.category_rounded, 'label': 'Danh mục'},
       {'icon': Icons.manage_accounts_rounded, 'label': 'Tài khoản'},
-      {'icon': Icons.send_rounded, 'label': 'Thông báo'},
       {'icon': Icons.insights_rounded, 'label': 'Báo cáo'},
     ];
 
