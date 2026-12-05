@@ -85,66 +85,11 @@ class AuthProvider extends ChangeNotifier {
   String get photoUrl => _customUserPhotoUrl ?? _user?.photoURL ?? '';
   String get bio => _customUserBio ?? '';
 
-  /// Admin được cấp quyền (lưu ở `admins/<uid>` trên Firebase), không phải email gốc.
-  bool _isDelegatedAdmin = false;
-
-  /// Chỉ admin gốc (đăng nhập Firebase thật) mới được cấp / thu hồi quyền admin.
-  bool get isRootAdmin =>
-      _user != null &&
-      (_user?.email ?? '').trim().toLowerCase() == rootAdminEmail;
-
-  Future<void> _refreshAdminRole(String uid) async {
-    try {
-      final snap = await FirebaseDatabase.instance
-          .ref('admins/$uid')
-          .get()
-          .timeout(const Duration(seconds: 8));
-      _isDelegatedAdmin = snap.exists && snap.value == true;
-    } catch (_) {
-      _isDelegatedAdmin = false;
-    }
-  }
-
-  Future<Set<String>> _fetchAdminUids() async {
-    try {
-      final snap = await FirebaseDatabase.instance
-          .ref('admins')
-          .get()
-          .timeout(const Duration(seconds: 8));
-      if (snap.exists && snap.value is Map) {
-        final map = Map<dynamic, dynamic>.from(snap.value as Map);
-        return map.entries
-            .where((e) => e.value == true)
-            .map((e) => e.key.toString())
-            .toSet();
-      }
-    } catch (_) {}
-    return <String>{};
-  }
-
-  /// Cấp hoặc thu hồi quyền admin cho một tài khoản (chỉ admin gốc).
-  Future<bool> setAdminRole(String targetUid, bool makeAdmin) async {
-    if (!isRootAdmin || targetUid.isEmpty) return false;
-    try {
-      final ref = FirebaseDatabase.instance.ref('admins/$targetUid');
-      if (makeAdmin) {
-        await ref.set(true).timeout(const Duration(seconds: 8));
-      } else {
-        await ref.remove().timeout(const Duration(seconds: 8));
-      }
-      return true;
-    } catch (e) {
-      _errorMessage = 'Không thể đổi quyền: $e';
-      notifyListeners();
-      return false;
-    }
-  }
-
   bool get isAdmin {
     // 1. Kiểm tra tài khoản Firebase Auth thực tế (ưu tiên số 1)
     if (_user != null) {
       final email = (_user?.email ?? '').trim().toLowerCase();
-      return (email.isNotEmpty && email == rootAdminEmail) || _isDelegatedAdmin;
+      return email.isNotEmpty && email == rootAdminEmail;
     }
     // 2. Chế độ phiên nội bộ: Bắt buộc email đã xác thực phải chính xác là rootAdminEmail
     if (_isCustomAdminLoggedIn) {
@@ -392,7 +337,6 @@ class AuthProvider extends ChangeNotifier {
       _customUserEmail = firebaseUser.email ?? _customUserEmail;
       _customUserUid = firebaseUser.uid;
       _isCustomAdminLoggedIn = ((firebaseUser.email ?? '').trim().toLowerCase() == rootAdminEmail);
-      await _refreshAdminRole(firebaseUser.uid);
 
       // Nạp thông tin cá nhân riêng biệt của tài khoản Firebase Auth này
       await _loadProfileFromCloudOrPrefs(firebaseUser.uid);
@@ -403,7 +347,6 @@ class AuthProvider extends ChangeNotifier {
         _customUserPhotoUrl = firebaseUser.photoURL;
       }
     } else if (firebaseUser == null && !_isCustomAdminLoggedIn && _customUserEmail == null) {
-      _isDelegatedAdmin = false;
       _status = AuthStatus.unauthenticated;
       _customUserName = null;
       _customUserPhone = null;
@@ -752,15 +695,6 @@ class AuthProvider extends ChangeNotifier {
           }
         } catch (e) {
           debugPrint('Cloud user directory warning: $e');
-        }
-      }
-
-      // Đánh dấu các tài khoản được cấp quyền admin
-      if (_auth?.currentUser != null) {
-        final adminUids = await _fetchAdminUids();
-        for (final u in list) {
-          final uidStr = u['uid']?.toString() ?? '';
-          if (adminUids.contains(uidStr)) u['isAdmin'] = true;
         }
       }
 
@@ -1382,11 +1316,22 @@ class AuthProvider extends ChangeNotifier {
 
       // 3. Xóa trên Firebase Realtime Database nếu có
       if (resolvedUid.isNotEmpty) {
+        // Mục trong danh bạ tài khoản (admin có quyền xóa theo Security Rules)
         try {
-          final db = FirebaseDatabase.instance.ref('users/$resolvedUid');
-          await db.remove().timeout(const Duration(seconds: 5));
           await FirebaseDatabase.instance
               .ref('userDirectory/$resolvedUid')
+              .remove()
+              .timeout(const Duration(seconds: 8));
+        } catch (e) {
+          _errorMessage =
+              'Không xóa được tài khoản trên máy chủ (cần publish rules mới): $e';
+          notifyListeners();
+          return false;
+        }
+        // Dữ liệu riêng của người dùng: rules chỉ cho chủ tài khoản xóa nên có thể bị từ chối
+        try {
+          await FirebaseDatabase.instance
+              .ref('users/$resolvedUid')
               .remove()
               .timeout(const Duration(seconds: 5));
         } catch (_) {}

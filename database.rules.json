@@ -2,10 +2,7 @@
   "rules": {
     "admins": {
       ".read": "auth != null",
-      "$uid": {
-        ".write": "auth != null && auth.token.email === 'llinh0be@gmail.com' && auth.token.email_verified == true",
-        ".validate": "newData.isBoolean()"
-      }
+      ".write": false
     },
     "articles": {
       ".read": true,

@@ -13,10 +13,7 @@ class AdminUsersController {
   String get email => authProvider.email;
   String get uid => authProvider.uid;
   bool get isAdmin => authProvider.isAdmin;
-  bool get isRootAdmin => authProvider.isRootAdmin;
 
-  Future<bool> setAdminRole(String uid, bool makeAdmin) =>
-      authProvider.setAdminRole(uid, makeAdmin);
 
   Future<List<Map<String, dynamic>>> getRegisteredUsers() async {
     return authProvider.getRegisteredUsersList();

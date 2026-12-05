@@ -1,6 +1,6 @@
 # 📱 Daily News & Weather Portal
 
-[![Version](https://img.shields.io/badge/Version-1.5.8-blue.svg)](https://github.com/0023411852-crypto/LTDD)
+[![Version](https://img.shields.io/badge/Version-1.5.9-blue.svg)](https://github.com/0023411852-crypto/LTDD)
 [![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B.svg?logo=flutter)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-3.3+-0175C2.svg?logo=dart)](https://dart.dev)
 [![Platform](https://img.shields.io/badge/Platform-Android-green.svg?logo=android)](https://www.android.com)
@@ -29,11 +29,11 @@ Bảng quản trị gồm 5 tab:
 | **Dashboard** | Số liệu tổng quan, lối tắt thao tác nhanh |
 | **Tin tức** | Đăng bài mới, **sửa**, xóa bài; duyệt / ẩn bài; bộ lọc *Tin nóng tự động*, *Tin tự đăng*, *Đã duyệt*, *Chờ duyệt* |
 | **Danh mục** | Thêm / xóa / bật-tắt nguồn RSS; chỉnh số bài tối đa và thời gian lưu cho từng nguồn |
-| **Tài khoản** | Xem danh sách người dùng đã đăng ký, xóa tài khoản, **cấp / thu hồi quyền admin** |
+| **Tài khoản** | Xem danh sách người dùng đã đăng ký và xóa tài khoản |
 | **Báo cáo** | Thống kê nguồn tin và bài viết |
 
 - Bài tự đăng có thể **giữ vĩnh viễn** hoặc **tự hết hạn** sau 1, 3, 7, 30 ngày.
-- Chỉ **admin gốc** (`llinh0be@gmail.com`, đăng nhập bằng tài khoản Firebase thật và đã xác minh email) mới cấp được quyền admin cho người khác.
+- Quyền admin thuộc về **admin gốc** (`llinh0be@gmail.com`, đăng nhập bằng tài khoản Firebase thật và đã xác minh email).
 
 ---
 
@@ -44,7 +44,6 @@ Bảng quản trị gồm 5 tab:
 | Bài viết của admin | `articles` | Admin |
 | Danh sách nguồn RSS | `config/categories` | Admin |
 | Danh bạ tài khoản (email, tên) | `userDirectory/<uid>` | Chủ tài khoản; admin đọc |
-| Quyền admin phụ | `admins/<uid>` | Chỉ admin gốc |
 | Hồ sơ, yêu thích, thông báo | `users/<uid>/...` | Chủ tài khoản |
 | Thông báo phát cho mọi người | `broadcasts` | Admin |
 
@@ -130,7 +129,8 @@ npx firebase-tools deploy --only database
 
 | Phiên bản | Thay đổi chính |
 | :--- | :--- |
-| **1.5.8** | Admin gốc cấp / thu hồi quyền admin; bỏ đăng nhập Google và Facebook |
+| **1.5.9** | Sửa lỗi xóa tài khoản báo thành công giả; bỏ khung Account Linking |
+| 1.5.8 | Bỏ đăng nhập Google và Facebook; tab Tài khoản chỉ xem và xóa người dùng |
 | **1.5.7** | Đồng bộ nguồn RSS và danh bạ tài khoản qua Firebase; 5 tin nóng tự động; sửa bài viết; bỏ ô link gốc; sửa lỗi WebView trên web |
 | 1.5.x | Tách provider theo feature, bật/tắt nguồn RSS, bài tự viết nội bộ |
 | 1.1.0 | Splash, tìm kiếm có bộ lọc, 63 tỉnh/thành, thông báo phân luồng |

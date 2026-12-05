@@ -382,42 +382,6 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
                                   ),
                                 ),
                               ),
-                              if (controller.isRootAdmin &&
-                                  uEmail.trim().toLowerCase() !=
-                                      AuthProvider.rootAdminEmail &&
-                                  (u['uid']?.toString() ?? '').isNotEmpty &&
-                                  !(u['uid'].toString().startsWith('usr_')) &&
-                                  u['uid'] != 'admin_root_sys') ...[
-                                const SizedBox(width: 4),
-                                Tooltip(
-                                  message: isUserAdmin
-                                      ? 'Thu hồi quyền admin'
-                                      : 'Cấp quyền admin',
-                                  child: Switch(
-                                    value: isUserAdmin,
-                                    activeColor: const Color(0xFF059669),
-                                    materialTapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                    onChanged: (v) async {
-                                      final ok = await controller.setAdminRole(
-                                          u['uid'].toString(), v);
-                                      if (!context.mounted) return;
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(
-                                          content: Text(ok
-                                              ? (v
-                                                  ? 'Đã cấp quyền admin cho $uEmail'
-                                                  : 'Đã thu hồi quyền admin của $uEmail')
-                                              : 'Không thể đổi quyền (cần đăng nhập Firebase bằng admin gốc và publish rules mới).'),
-                                          backgroundColor:
-                                              ok ? Colors.green : Colors.red,
-                                        ),
-                                      );
-                                      setState(() {});
-                                    },
-                                  ),
-                                ),
-                              ],
                               if (!isUserAdmin) ...[
                                 const SizedBox(width: 4),
                                 IconButton(
@@ -442,44 +406,6 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
               ),
             );
           },
-        ),
-        const SizedBox(height: 16),
-
-        // Hướng dẫn quản trị
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: inputFillColor,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: borderColor),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.info_outline_rounded,
-                      color: Color(0xFF1E60F2), size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Cơ chế Hợp nhất Tài khoản (Account Linking)',
-                      style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: textColor),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Hệ thống tự động liên kết tài khoản Email và Google Sign-In có cùng địa chỉ email thành 1 User UID duy nhất. Người dùng không bao giờ bị nhân đôi tài khoản và toàn bộ bài viết yêu thích, lịch sử đọc tin được bảo toàn 100%.',
-                style: TextStyle(
-                    fontSize: 12.5, color: subTextColor, height: 1.4),
-              ),
-            ],
-          ),
         ),
       ],
     );
