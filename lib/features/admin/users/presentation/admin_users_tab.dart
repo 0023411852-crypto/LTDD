@@ -382,6 +382,42 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
                                   ),
                                 ),
                               ),
+                              if (controller.isRootAdmin &&
+                                  uEmail.trim().toLowerCase() !=
+                                      AuthProvider.rootAdminEmail &&
+                                  (u['uid']?.toString() ?? '').isNotEmpty &&
+                                  !(u['uid'].toString().startsWith('usr_')) &&
+                                  u['uid'] != 'admin_root_sys') ...[
+                                const SizedBox(width: 4),
+                                Tooltip(
+                                  message: isUserAdmin
+                                      ? 'Thu hồi quyền admin'
+                                      : 'Cấp quyền admin',
+                                  child: Switch(
+                                    value: isUserAdmin,
+                                    activeColor: const Color(0xFF059669),
+                                    materialTapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    onChanged: (v) async {
+                                      final ok = await controller.setAdminRole(
+                                          u['uid'].toString(), v);
+                                      if (!context.mounted) return;
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text(ok
+                                              ? (v
+                                                  ? 'Đã cấp quyền admin cho $uEmail'
+                                                  : 'Đã thu hồi quyền admin của $uEmail')
+                                              : 'Không thể đổi quyền (cần đăng nhập Firebase bằng admin gốc và publish rules mới).'),
+                                          backgroundColor:
+                                              ok ? Colors.green : Colors.red,
+                                        ),
+                                      );
+                                      setState(() {});
+                                    },
+                                  ),
+                                ),
+                              ],
                               if (!isUserAdmin) ...[
                                 const SizedBox(width: 4),
                                 IconButton(
